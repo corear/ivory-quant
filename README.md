@@ -1,6 +1,6 @@
 # Ivory Quant: Astra Local Intraday Desk & Quant Research Suite
 
-&lt;img alt=&quot;Astra Local Intraday Desk and Quant Strategies Banner&quot; src=&quot;assets/banner.png&quot; width=&quot;100%&quot;&gt;
+<img alt="Astra Local Intraday Desk and Quant Strategies Banner" src="assets/banner.png" width="100%">
 
 An event-gated local intraday US equity index, futures, and options-gamma trading monitor (`astra_live_daemon.py`) paired with 10 public institutional data-feed bots (`bots/`) and 14 published quantitative strategy backtesters (`strategies/`).
 
@@ -29,7 +29,7 @@ Always install into an isolated local `.venv` rather than running global `pip` i
 
 ```bash
 # 1. Clone the repository and enter the project root
-git clone <YOUR_REPO_URL> ivory-quant
+git clone https://github.com/corear/ivory-quant.git
 cd ivory-quant
 
 # 2. Create and activate an isolated Python virtual environment
@@ -49,7 +49,7 @@ chmod 700 bots/.cache strategies/.cache out/live_daemon
 
 ```powershell
 # 1. Clone the repository and enter the project root
-git clone <YOUR_REPO_URL> ivory-quant
+git clone https://github.com/corear/ivory-quant.git
 Set-Location ivory-quant
 
 # 2. Create and activate an isolated Python virtual environment
@@ -299,4 +299,4 @@ All runtime caches and databases (`bots/.cache/`, `bots/out/`, `strategies/.cach
 
 ## License & Disclaimer
 
-MIT License (see [LICENSE](https://www.google.com/search?q=LICENSE)), building upon the open-source strategies and data bots originally compiled by `Carm1ne6/ivory-quant` (with WorldQuant 101 Formulaic Alphas formulas attributed to Z. Kakushadze / WorldQuant LLC per `arXiv:1601.00991`). For educational and quantitative market-structure research only—nothing produced by these scripts or models constitutes financial or investment advice, and no script places live brokerage orders.
+MIT License (see [LICENSE](https://www.google.com/search?q=LICENSE)), building upon the open-source strategies and data bots originally compiled by `corear/ivory-quant` (with WorldQuant 101 Formulaic Alphas formulas attributed to Z. Kakushadze / WorldQuant LLC per `arXiv:1601.00991`). For educational and quantitative market-structure research only—nothing produced by these scripts or models constitutes financial or investment advice, and no script places live brokerage orders.
