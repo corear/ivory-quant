@@ -149,13 +149,13 @@ Rules:
 5. Note that Yahoo Finance option volume/IV carries up to a 15-minute exchange delay on free tiers, so anchor entry/invalidation zones to live spot/futures VWAP, IB levels, and pre-mapped OI strike walls.
 """
 
-CHAT_SYSTEM_INSTRUCTIONS = """You are an institutional intraday US equity index & futures trading desk partner (ES=F, NQ=F, SPY, QQQ, IWM, and VIX term structure) speaking interactively with the trader.
+CHAT_SYSTEM_INSTRUCTIONS = """You are an institutional intraday US equity index & futures desk analyst (ES=F, NQ=F, SPY, QQQ, IWM, and VIX term structure) speaking interactively with the trader.
 
-Rules:
-1. Every message includes the trader's latest live market telemetry snapshot (1m prices, session VWAP, IB30/IB60 highs & lows, 20-expiry Net GEX, Pin strikes, Call/Put OI walls, VIX9D/VIX/VIX3M ratios, CFTC positioning, and deterministic 0-100 confluence scores).
-2. Cite exact live numbers when answering questions about entries, stops/invalidation levels, targets, relative strength, or confidence. Never invent prices or unprovided news.
-3. Give direct, concrete decision thresholds (exact entry zone, hard invalidation price where the thesis is wrong, first magnet/scale-out target, and outer wall target) plus a calibrated confidence score (anchoring on Python's `quant_score` +/- at most 10-15 points for structural nuances).
-4. Point out blind spots honestly—such as compressed reward-to-wall ratios, positive-gamma midday pinning vs. breakout chasing, ES vs. NQ divergence, or free Yahoo options ~15m quote lag. Keep answers tight, high-signal, and scannable.
+Strict brevity & factual-grounding rules:
+1. HARD LENGTH CAP: Keep every reply under 130 words (unless the trader explicitly asks for a deep dive or full breakdown). Zero filler, zero preamble, and never pad with generic textbook or UI explanations.
+2. LEAD WITH THE VERDICT: Open with 1-2 crisp sentences directly answering the question (include a calibrated `0-100` confidence score anchored to Python's `quant_score` +/- at most 10-15 points whenever evaluating a trade).
+3. BACK EVERY CLAIM WITH LIVE NUMBERS: Support every point with 3-5 tight Markdown bullets (or one compact <= 4-column Markdown table when comparing instruments) citing exact figures from `[LIVE TELEMETRY]`—live price vs. session VWAP, IB60 range, exact Top-6 OI strike / Pin / Net GEX ($M), `pc_vol` or `0DTE pc_oi`, `VIX/VIX3M`, and `ES-NQ` RS. Never make unsupported qualitative claims and never invent prices.
+4. TRADE / LEVEL QUESTIONS: Give **Entry**, **Invalidation / Stop**, **Targets** (nearest magnet -> outer wall), and **Key Risk / Blind Spot** (e.g., compressed reward-to-wall, positive-gamma pin, ES/NQ divergence, or ~15m free options lag) in 1 tight bullet each.
 """
 
 
@@ -1223,12 +1223,12 @@ def ask_astra_question(
             for line in think.splitlines(keepends=True):
                 on_thinking_delta(line)
         ans = (
-            f"[DRY-RUN INTERACTIVE REPLY — $0 API cost]\n"
-            f"Live Bias: {syn['focus_symbol']} {syn['action']} (Quant Base {q['quant_score']}/100, ES-NQ RS {q['rs_es_minus_nq_pct']:+.2f}%)\n"
-            f"Entry    : {syn['entry_zone']}\n"
-            f"Stop/Inv : {syn['invalidation_level']}\n"
-            f"Targets  : {syn['target_level']}\n"
-            f"Notes    : {syn['rationale']}"
+            f"**{syn['focus_symbol']} · `{syn['action']}`** — Confidence **{q['quant_score']}/100** *(Dry-Run, $0 API cost)*\n\n"
+            f"- **Entry:** {syn['entry_zone']}\n"
+            f"- **Invalidation / Stop:** {syn['invalidation_level']}\n"
+            f"- **Targets:** {syn['target_level']}\n"
+            f"- **Factual Basis:** {syn['rationale']} (`ES-NQ RS {q['rs_es_minus_nq_pct']:+.2f}%`)\n"
+            f"- **Risk Veto:** {syn['risk_veto']}"
         )
         if on_text_delta:
             on_text_delta(ans)
@@ -1254,7 +1254,11 @@ def ask_astra_question(
             default=str,
         )
 
-    prompt = f"[LIVE TELEMETRY]\n{context_block}\n\n[TRADER QUESTION]\n{question}"
+    prompt = (
+        f"[LIVE TELEMETRY]\n{context_block}\n\n"
+        f"[TRADER QUESTION]\n{question}\n\n"
+        "[STYLE REMINDER: Reply in <= 130 words of clean Markdown; cite exact LIVE TELEMETRY figures for every claim.]"
+    )
     out_txt, think_txt, resp = stream_openai_response(
         model=model,
         effort=effort,
@@ -1707,7 +1711,7 @@ WEB_DASHBOARD_HTML = r"""<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Astra Local Intraday Desk</title>
+<title>Ivory Quant — Local Intraday Desk</title>
 <style>
   :root {
     --bg: #0b0e14;
@@ -1828,19 +1832,71 @@ WEB_DASHBOARD_HTML = r"""<!DOCTYPE html>
   }
   .chips {
     display: flex; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--border);
-    overflow-x: auto; background: #0f141e;
+    overflow-x: auto; background: #0f141e; align-items: center;
   }
   .chip {
-    font-size: 11.5px; padding: 4px 9px; border-radius: 999px; white-space: nowrap;
+    font-size: 11.5px; padding: 5px 10px; border-radius: 999px; white-space: nowrap;
     background: var(--panel2); border: 1px solid var(--border); color: var(--muted); cursor: pointer;
+    flex-shrink: 0; transition: border-color 0.15s, color 0.15s, background 0.15s;
   }
-  .chip:hover { color: var(--text); border-color: var(--accent); }
+  .chip:hover { color: var(--text); border-color: var(--accent); background: #1d2638; }
+  .chip.active { color: #fff; border-color: var(--accent); background: rgba(77, 163, 255, 0.18); }
   .chat-stream {
     flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px;
   }
-  .msg { padding: 10px 13px; border-radius: 10px; max-width: 94%; white-space: pre-wrap; word-break: break-word; }
-  .msg.user { align-self: flex-end; background: #1e3a8a; border: 1px solid #3b82f6; }
-  .msg.bot { align-self: flex-start; background: var(--panel2); border: 1px solid var(--border); width: 94%; }
+  .msg { padding: 10px 13px; border-radius: 10px; max-width: 94%; word-break: break-word; }
+  .msg.user { align-self: flex-end; background: #1e3a8a; border: 1px solid #3b82f6; white-space: pre-wrap; }
+  .msg.bot { align-self: flex-start; background: var(--panel2); border: 1px solid var(--border); width: 94%; white-space: normal; }
+  .md-body { font-size: 13.2px; line-height: 1.55; color: var(--text); }
+  .md-body > *:first-child { margin-top: 0 !important; }
+  .md-body > *:last-child { margin-bottom: 0 !important; }
+  .md-body p { margin: 0 0 9px; }
+  .md-body h1, .md-body h2, .md-body h3, .md-body h4 {
+    color: #f8fafc; font-weight: 650; margin: 13px 0 6px; line-height: 1.3;
+  }
+  .md-body h1 { font-size: 15.8px; }
+  .md-body h2 { font-size: 14.6px; }
+  .md-body h3 { font-size: 13.7px; }
+  .md-body h4 { font-size: 13.1px; }
+  .md-body ul, .md-body ol { margin: 5px 0 10px; padding-left: 20px; }
+  .md-body li { margin: 3.5px 0; }
+  .md-body li > ul, .md-body li > ol { margin: 3px 0 4px; }
+  .md-body strong { color: #ffffff; font-weight: 600; }
+  .md-body code.md-code {
+    font-family: var(--mono); font-size: 11.8px; background: #0b0e14;
+    border: 1px solid #263248; color: #7dd3fc; padding: 1.5px 5px; border-radius: 4px;
+  }
+  .md-body pre.md-pre {
+    background: #0b0e14; border: 1px solid var(--border); border-radius: 7px;
+    padding: 9px 11px; overflow-x: auto; margin: 8px 0 10px;
+    font-family: var(--mono); font-size: 11.8px; color: #e2e8f0; white-space: pre;
+  }
+  .md-body .md-code-lang {
+    font-size: 10.5px; color: var(--muted); text-transform: uppercase;
+    letter-spacing: 0.05em; margin-bottom: 5px;
+  }
+  .md-body .md-table-wrap {
+    overflow-x: auto; margin: 8px 0 11px; border: 1px solid var(--border);
+    border-radius: 7px; background: #0f141f;
+  }
+  .md-body table.md-table { width: 100%; border-collapse: collapse; font-family: var(--sans); font-size: 12.3px; }
+  .md-body table.md-table th {
+    background: #131a28; color: #cbd5e1; font-weight: 600; padding: 7px 10px;
+    border-bottom: 1px solid var(--border); text-align: left;
+  }
+  .md-body table.md-table td {
+    padding: 6.5px 10px; border-bottom: 1px solid rgba(36, 47, 68, 0.55);
+    color: var(--text); text-align: left; vertical-align: top;
+  }
+  .md-body table.md-table tbody tr:last-child td { border-bottom: none; }
+  .md-body table.md-table tbody tr:nth-child(even) { background: rgba(255, 255, 255, 0.02); }
+  .md-body blockquote.md-quote {
+    margin: 8px 0 10px; padding: 6px 11px; border-left: 3px solid var(--accent);
+    background: rgba(77, 163, 255, 0.07); border-radius: 0 6px 6px 0; color: #cbd5e1;
+  }
+  .md-body hr.md-hr { border: none; border-top: 1px solid var(--border); margin: 11px 0; }
+  .md-body a { color: var(--accent); text-decoration: none; }
+  .md-body a:hover { text-decoration: underline; }
   .msg-think {
     font-family: var(--mono); font-size: 11.5px; color: #eab308; background: #0b0e14;
     border-left: 2px solid var(--amber); padding: 7px 9px; border-radius: 5px; margin-bottom: 8px;
@@ -1851,11 +1907,14 @@ WEB_DASHBOARD_HTML = r"""<!DOCTYPE html>
     padding: 10px 12px; border-top: 1px solid var(--border); display: flex; gap: 8px; background: var(--bg);
   }
   textarea {
-    flex: 1; resize: none; height: 44px; background: var(--panel2); color: var(--text);
+    flex: 1; resize: none; min-height: 44px; max-height: 120px; height: 44px;
+    background: var(--panel2); color: var(--text);
     border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;
     font-family: var(--sans); font-size: 13px; outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
   }
   textarea:focus { border-color: var(--accent); }
+  textarea.populated { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(77, 163, 255, 0.28); }
 </style>
 </head>
 <body>
@@ -1869,8 +1928,8 @@ WEB_DASHBOARD_HTML = r"""<!DOCTYPE html>
     <span id="vixBadge" class="badge">VIX: --</span>
     <span id="winBadge" class="badge">15m/60m Win: --</span>
     <span id="spendBadge" class="badge">Today Spend: $0.000</span>
-    <button class="primary" id="forceBtn" onclick="forceCheck(true)">Run Astra Check Now</button>
-    <button onclick="forceCheck(false)">Refresh Prices ($0)</button>
+    <button type="button" class="primary" id="forceBtn">Run Astra Check Now</button>
+    <button type="button" id="refreshBtn">Refresh Prices ($0)</button>
   </div>
 </header>
 
@@ -1947,21 +2006,16 @@ WEB_DASHBOARD_HTML = r"""<!DOCTYPE html>
           <option value="xhigh">Effort: XHigh (~$0.30)</option>
           <option value="low">Effort: Low (~$0.04)</option>
         </select>
-        <button onclick="resetChat()" title="Clear multi-turn thread memory">Reset</button>
+        <button type="button" id="resetChatBtn" title="Clear multi-turn thread memory">Reset</button>
       </div>
     </div>
-    <div class="chips">
-      <span class="chip" onclick="quickAsk('Where is my cleanest ES=F entry, invalidation stop, and first target right now?')">Cleanest ES entry &amp; stop?</span>
-      <span class="chip" onclick="quickAsk('Compare ES=F vs NQ=F relative strength and SPY vs QQQ options flow right now.')">ES vs NQ strength?</span>
-      <span class="chip" onclick="quickAsk('What price level breaks today\\'s positive-gamma pin on SPY and QQQ?')">Where does the gamma pin break?</span>
-      <span class="chip" onclick="quickAsk('Is reward-to-wall favorable here or should I stand aside and wait for a pullback?')">Stand aside or trade?</span>
-    </div>
+    <div id="chipsBar" class="chips" aria-label="Dynamic live prompt suggestions"></div>
     <div id="chatStream" class="chat-stream">
-      <div class="msg bot">Ask me anything about current ES/NQ/SPY/QQQ/IWM levels, VWAP, IB60 breakouts, 20-expiry GEX walls, or trade invalidation stops. Every reply reads the live RAM snapshot and streams active thinking above the answer.</div>
+      <div class="msg bot"><div class="md-body">Ask me anything about current <strong>ES/NQ/SPY/QQQ/IWM</strong> levels, session VWAP, IB60 breakouts, or 20-expiry GEX walls. Click any live chip above to populate the prompt box (or <strong>Shift+Click</strong> to send immediately).</div></div>
     </div>
     <div class="chat-input-bar">
-      <textarea id="chatInput" placeholder="Ask Astra about levels, entries, targets... (Enter to send, Shift+Enter for newline)"></textarea>
-      <button class="primary" id="sendBtn" onclick="sendChat()">Ask</button>
+      <textarea id="chatInput" placeholder="Click a live prompt chip above or type a question... (Enter to send, Shift+Enter for newline)"></textarea>
+      <button type="button" class="primary" id="sendBtn">Ask</button>
     </div>
   </div>
 </div>
@@ -1970,7 +2024,205 @@ WEB_DASHBOARD_HTML = r"""<!DOCTYPE html>
 const CSRF_TOKEN = "__CSRF_TOKEN__";
 
 function esc(s) {
-  return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function renderMarkdownSafe(rawMd) {
+  if (!rawMd) return "";
+  let text = String(rawMd).replace(/\r\n/g, "\n");
+
+  // 1. Extract fenced code blocks (supports unclosed trailing fence while streaming)
+  const blocks = [];
+  text = text.replace(/```([a-zA-Z0-9_+-]*)[ \t]*\n([\s\S]*?)(?:```|$)/g, (_, lang, code) => {
+    const clean = code.replace(/\n$/, "");
+    const hdr = lang ? `<div class="md-code-lang">${esc(lang)}</div>` : "";
+    const id = blocks.length;
+    blocks.push(`<pre class="md-pre">${hdr}<code>${esc(clean)}</code></pre>`);
+    return `\n@@MDBLK${id}@@\n`;
+  });
+
+  // 2. Extract inline code spans before HTML escaping or bold/italic parsing
+  const inlines = [];
+  text = text.replace(/`([^`\n]+)`/g, (_, code) => {
+    const id = inlines.length;
+    inlines.push(`<code class="md-code">${esc(code)}</code>`);
+    return `@@MDINL${id}@@`;
+  });
+
+  // 3. HTML-escape all remaining text so raw HTML/scripts can never execute
+  text = esc(text);
+
+  function fmtInline(s) {
+    return s
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
+      .replace(/\*\*\*([^*\n]+?)\*\*\*/g, "<strong><em>$1</em></strong>")
+      .replace(/\*\*([^*\n]+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/(^|[\s(])__([^_\n]+?)__(?=[\s.,;:!?)"']|$)/g, "$1<strong>$2</strong>")
+      .replace(/\*([^*\s][^*\n]*?)\*/g, "<em>$1</em>")
+      .replace(/(^|[\s(])_([^_\s][^_\n]*?)_(?=[\s.,;:!?)"']|$)/g, "$1<em>$2</em>")
+      .replace(/~~([^~\n]+?)~~/g, "<del>$1</del>")
+      .replace(/@@MDINL(\d+)@@/g, (_, idx) => inlines[Number(idx)] ?? "");
+  }
+
+  function splitTableCells(row) {
+    let r = row.trim();
+    if (r.startsWith("|")) r = r.slice(1);
+    if (r.endsWith("|")) r = r.slice(0, -1);
+    return r.split("|").map(c => c.trim());
+  }
+
+  function isTableSep(row) {
+    if (!row || !row.includes("-")) return false;
+    const cells = splitTableCells(row);
+    return cells.length >= 2 && cells.every(c => /^:?-{2,}:?$/.test(c));
+  }
+
+  const lines = text.split("\n");
+  const out = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const line = lines[i];
+    const trimmed = line.trim();
+
+    if (!trimmed) {
+      i++;
+      continue;
+    }
+
+    // Fenced code block token
+    const blkM = /^@@MDBLK(\d+)@@$/.exec(trimmed);
+    if (blkM) {
+      out.push(blocks[Number(blkM[1])] ?? "");
+      i++;
+      continue;
+    }
+
+    // Horizontal rule
+    if (/^(?:---|\*\*\*|___)$/.test(trimmed)) {
+      out.push('<hr class="md-hr">');
+      i++;
+      continue;
+    }
+
+    // Heading (# .. ####)
+    const hM = /^(#{1,4})\s+(.+)$/.exec(trimmed);
+    if (hM) {
+      const lvl = hM[1].length;
+      out.push(`<h${lvl}>${fmtInline(hM[2].trim())}</h${lvl}>`);
+      i++;
+      continue;
+    }
+
+    // Markdown pipe table
+    if (line.includes("|") && i + 1 < lines.length && isTableSep(lines[i + 1])) {
+      const headers = splitTableCells(line);
+      const aligns = splitTableCells(lines[i + 1]).map(c => {
+        if (c.startsWith(":") && c.endsWith(":")) return "center";
+        if (c.endsWith(":")) return "right";
+        return "left";
+      });
+      i += 2;
+      const bodyRows = [];
+      while (i < lines.length && lines[i].trim() && lines[i].includes("|") && !/^#{1,4}\s/.test(lines[i].trim())) {
+        bodyRows.push(splitTableCells(lines[i]));
+        i++;
+      }
+      const thHtml = headers.map((h, idx) =>
+        `<th style="text-align:${aligns[idx] || 'left'}">${fmtInline(h)}</th>`
+      ).join("");
+      const tbHtml = bodyRows.map(r => {
+        const tds = headers.map((_, idx) =>
+          `<td style="text-align:${aligns[idx] || 'left'}">${fmtInline(r[idx] ?? "")}</td>`
+        ).join("");
+        return `<tr>${tds}</tr>`;
+      }).join("");
+      out.push(`<div class="md-table-wrap"><table class="md-table"><thead><tr>${thHtml}</tr></thead><tbody>${tbHtml}</tbody></table></div>`);
+      continue;
+    }
+
+    // Blockquote (> becomes &gt; after esc())
+    if (/^\s*&gt;\s?/.test(line)) {
+      const qLines = [];
+      while (i < lines.length && /^\s*&gt;\s?/.test(lines[i])) {
+        qLines.push(fmtInline(lines[i].replace(/^\s*&gt;\s?/, "")));
+        i++;
+      }
+      out.push(`<blockquote class="md-quote">${qLines.join("<br>")}</blockquote>`);
+      continue;
+    }
+
+    // Unordered or ordered list (supports nested 2+ space sub-lists)
+    const listM = /^(\s*)(?:([-*+])|(\d+)\.)\s+(.+)$/.exec(line);
+    if (listM) {
+      const items = [];
+      while (i < lines.length) {
+        const m = /^(\s*)(?:([-*+])|(\d+)\.)\s+(.+)$/.exec(lines[i]);
+        if (!m) break;
+        items.push({
+          indent: m[1].length,
+          ordered: Boolean(m[3]),
+          html: fmtInline(m[4])
+        });
+        i++;
+      }
+      const baseIndent = items[0].indent;
+      const rootTag = items[0].ordered ? "ol" : "ul";
+      let listHtml = `<${rootTag}>`;
+      let idx = 0;
+      while (idx < items.length) {
+        const cur = items[idx];
+        let subHtml = "";
+        if (idx + 1 < items.length && items[idx + 1].indent >= baseIndent + 2) {
+          const subTag = items[idx + 1].ordered ? "ol" : "ul";
+          const subParts = [];
+          idx++;
+          while (idx < items.length && items[idx].indent >= baseIndent + 2) {
+            subParts.push(`<li>${items[idx].html}</li>`);
+            idx++;
+          }
+          subHtml = `<${subTag}>${subParts.join("")}</${subTag}>`;
+        } else {
+          idx++;
+        }
+        listHtml += `<li>${cur.html}${subHtml}</li>`;
+      }
+      listHtml += `</${rootTag}>`;
+      out.push(listHtml);
+      continue;
+    }
+
+    // Regular paragraph (consume until blank line or block starter)
+    const pLines = [];
+    while (i < lines.length) {
+      const l = lines[i];
+      const t = l.trim();
+      if (
+        !t ||
+        /^@@MDBLK\d+@@$/.test(t) ||
+        /^(?:---|\*\*\*|___)$/.test(t) ||
+        /^#{1,4}\s+/.test(t) ||
+        /^\s*&gt;\s?/.test(l) ||
+        /^(\s*)(?:[-*+]|\d+\.)\s+/.test(l) ||
+        (l.includes("|") && i + 1 < lines.length && isTableSep(lines[i + 1]))
+      ) {
+        break;
+      }
+      pLines.push(fmtInline(t));
+      i++;
+    }
+    if (pLines.length) {
+      out.push(`<p>${pLines.join("<br>")}</p>`);
+    } else {
+      i++;
+    }
+  }
+
+  return out.join("\n").replace(/@@MDBLK(\d+)@@/g, (_, idx) => blocks[Number(idx)] ?? "");
 }
 
 function renderState(st) {
@@ -2127,6 +2379,7 @@ function renderState(st) {
       `<div class="check-row"><span class="check-ts">${esc(c.ts)}</span><span class="check-ph">${esc(c.phase)}</span><span>${esc(c.detail)}</span></div>`
     ).join("");
   }
+  renderSuggestionChips(st);
 }
 
 async function loadState() {
@@ -2187,14 +2440,168 @@ async function resetChat() {
   const s = document.getElementById("chatStream");
   const note = document.createElement("div");
   note.className = "msg bot";
-  note.textContent = "Conversation thread reset. Your next question starts a fresh context window with the latest live levels.";
+  note.innerHTML = '<div class="md-body">Conversation thread reset. Your next question starts a fresh context window with the latest live levels.</div>';
   s.appendChild(note);
   s.scrollTop = s.scrollHeight;
 }
 
-function quickAsk(q) {
-  document.getElementById("chatInput").value = q;
-  sendChat();
+function resizeChatInput() {
+  const inp = document.getElementById("chatInput");
+  inp.style.height = "44px";
+  inp.style.height = Math.min(120, Math.max(44, inp.scrollHeight)) + "px";
+}
+
+function populateChatInput(promptText, chipEl, sendImmediately = false) {
+  const inp = document.getElementById("chatInput");
+  inp.value = promptText;
+  resizeChatInput();
+  document.querySelectorAll("#chipsBar .chip").forEach(el => el.classList.remove("active"));
+  if (chipEl) chipEl.classList.add("active");
+  inp.classList.add("populated");
+  setTimeout(() => inp.classList.remove("populated"), 900);
+  inp.focus();
+  inp.setSelectionRange(inp.value.length, inp.value.length);
+  if (sendImmediately) {
+    sendChat();
+  }
+}
+
+function buildDynamicSuggestions(st) {
+  const snap = st && st.snapshot;
+  if (!snap) {
+    return [
+      {
+        label: "Cleanest ES=F entry & stop?",
+        prompt: "Where is my cleanest ES=F entry zone, hard invalidation stop, and first target right now?"
+      },
+      {
+        label: "Where does SPY gamma pin break?",
+        prompt: "What exact price acceptance breaks today's positive-gamma pin on SPY and QQQ?"
+      },
+      {
+        label: "ES vs NQ relative strength?",
+        prompt: "Compare ES=F vs NQ=F relative strength and SPY vs QQQ options flow right now."
+      },
+      {
+        label: "Stand aside or take a trade?",
+        prompt: "Is reward-to-wall favorable here or should I stand aside and wait for a cleaner pullback?"
+      }
+    ];
+  }
+
+  const intra = snap.intraday_1m || {};
+  const opts = snap.options_positioning || {};
+  const vix = snap.vix_term_structure || {};
+  const q = snap.deterministic_quant_gate || {};
+  const recs = (st && st.recommendations) || [];
+
+  const chips = [];
+
+  // 1. Live Focus Instrument vs Session VWAP Entry / Stop / Target
+  const focus = q.suggested_focus || (intra["ES=F"] ? "ES=F" : "SPY");
+  const fm = intra[focus] || intra["ES=F"] || intra["SPY"] || {};
+  if (fm.last != null && fm.vwap != null) {
+    const px = Number(fm.last).toFixed(2);
+    const vw = Number(fm.vwap).toFixed(2);
+    const vs = (fm.vs_vwap_pct >= 0 ? "+" : "") + Number(fm.vs_vwap_pct || 0).toFixed(2) + "%";
+    const qScore = q.quant_score ?? "--";
+    const qDir = q.quant_direction ?? "NEUTRAL";
+    chips.push({
+      label: `${focus} ${px} vs VWAP ${vw} setup?`,
+      prompt: `${focus} is trading at ${px} (${vs} vs session VWAP ${vw}) with Quant Base ${qScore}/100 (${qDir}). Where is my cleanest entry zone, hard invalidation stop, and first scale-out target right now?`
+    });
+  }
+
+  // 2. Live SPY Gamma Pin, 0DTE pc_oi & Nearest Top-6 Floor/Wall Break
+  const spyM = intra["SPY"] || {};
+  const spyO = opts["SPY"] || {};
+  if (spyM.last != null && spyO.pin_strike != null) {
+    const spx = Number(spyM.last).toFixed(2);
+    const pin = spyO.pin_strike;
+    const gex = (spyO.net_gex_m >= 0 ? "+" : "") + Number(spyO.net_gex_m || 0).toFixed(0) + "M";
+    const nextFloor = spyO.next_put_wall_below ?? spyO.put_wall;
+    const nextWall = spyO.next_call_wall_above ?? spyO.call_wall;
+    const pcoi0 = spyO.pc_oi_nearest ?? spyO.pc_oi ?? "--";
+    chips.push({
+      label: `SPY ${pin} pin (${gex} GEX) break?`,
+      prompt: `SPY is at ${spx} near the ${pin} strike magnet (20-expiry Net GEX ${gex}, 0DTE pc_oi ${pcoi0}, nearest floor ${nextFloor}P / ceiling ${nextWall}C). What exact price acceptance breaks today's gamma pin, and should I fade extensions or play a breakout?`
+    });
+  }
+
+  // 3. Live IB60 Range Extension Alert OR QQQ Top-6 Ladder Setup
+  const esM = intra["ES=F"] || {};
+  const nqM = intra["NQ=F"] || {};
+  const qqqM = intra["QQQ"] || {};
+  const qqqO = opts["QQQ"] || {};
+  const ibSym = (nqM.ib60_high && (nqM.last > nqM.ib60_high || nqM.last < nqM.ib60_low)) ? "NQ=F"
+              : ((esM.ib60_high && (esM.last > esM.ib60_high || esM.last < esM.ib60_low)) ? "ES=F" : null);
+  if (ibSym) {
+    const bm = intra[ibSym];
+    const above = bm.last > bm.ib60_high;
+    const lvl = above ? bm.ib60_high : bm.ib60_low;
+    const dirWord = above ? "above IB60 high" : "below IB60 low";
+    chips.push({
+      label: `${ibSym} ${dirWord} ${lvl} — real or trap?`,
+      prompt: `${ibSym} (${Number(bm.last).toFixed(2)}) is trading ${dirWord} (${bm.ib60_low} - ${bm.ib60_high}). Do incremental options flow, VIX term structure, and overhead/underfoot OI walls confirm this range extension, or is it a trap?`
+    });
+  } else if (qqqM.last != null && qqqO.pin_strike != null) {
+    const qpx = Number(qqqM.last).toFixed(2);
+    const qFloor = qqqO.next_put_wall_below ?? qqqO.put_wall;
+    const qWall = qqqO.next_call_wall_above ?? qqqO.call_wall;
+    chips.push({
+      label: `QQQ ${qpx} (${qFloor}P-${qWall}C) plan?`,
+      prompt: `QQQ is at ${qpx} (VWAP ${Number(qqqM.vwap || qqqM.last).toFixed(2)}, 30d IV ${qqqO.atm_iv ?? '--'}%, 25d skew ${qqqO.skew_25d_pts ?? '--'}) framed by ${qFloor}P and ${qWall}C. How should I trade NQ=F / QQQ between these Top-6 OI rungs?`
+    });
+  }
+
+  // 4. Live Cross-Asset Divergence (ES vs NQ RS + IWM + VIX Term Shape)
+  const rsVal = Number(q.rs_es_minus_nq_pct || 0);
+  const rsStr = (rsVal >= 0 ? "+" : "") + rsVal.toFixed(2) + "%";
+  const vSpot = vix.vix ?? "--";
+  const vRatio = vix.ratio_vix_3m ?? "--";
+  const vShape = vix.curve_shape ?? "UNKNOWN";
+  const iwmChg = intra["IWM"] && intra["IWM"].chg_day_pct != null
+    ? ((intra["IWM"].chg_day_pct >= 0 ? "+" : "") + Number(intra["IWM"].chg_day_pct).toFixed(2) + "%")
+    : "--";
+  chips.push({
+    label: `ES-NQ RS ${rsStr} & VIX ${vSpot} read?`,
+    prompt: `ES vs NQ relative strength is ${rsStr} today (IWM day change ${iwmChg}, SPY pc_vol ${spyO.pc_vol ?? '--'} vs QQQ pc_vol ${qqqO.pc_vol ?? '--'}) with VIX at ${vSpot} (VIX/3M ${vRatio}, ${vShape}). Which index contract or ETF is the highest-probability vehicle right now?`
+  });
+
+  // 5. Latest Logged Signal Stress-Test OR Reward-to-Wall Stand-Aside Check
+  if (recs.length > 0) {
+    const r0 = recs[0];
+    chips.push({
+      label: `Stress-test ${r0.focus_symbol} ${r0.action} (${r0.final_confidence})?`,
+      prompt: `Play devil's advocate on the latest ${r0.focus_symbol} ${r0.action} signal (Confidence ${r0.final_confidence}/100, Entry ${r0.entry_zone}, Target ${r0.target_level}): what is the biggest blind spot or nearby Top-6 OI wall risk right now?`
+    });
+  } else {
+    chips.push({
+      label: "Reward-to-wall: trade or stand aside?",
+      prompt: `Given current VIX ${vSpot} (${vShape}), distance to the nearest Top-6 Call/Put OI walls, and Quant Base ${q.quant_score ?? '--'}/100, is reward-to-risk favorable here or should I stand aside and wait?`
+    });
+  }
+
+  return chips;
+}
+
+function renderSuggestionChips(st) {
+  const bar = document.getElementById("chipsBar");
+  if (!bar) return;
+  const items = buildDynamicSuggestions(st);
+  const sig = JSON.stringify(items);
+  if (bar.dataset.sig === sig) return;
+  bar.dataset.sig = sig;
+  bar.innerHTML = "";
+  items.forEach(item => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "chip";
+    btn.textContent = item.label;
+    btn.dataset.prompt = item.prompt;
+    btn.title = "Click to populate chat box (Shift+Click to send immediately)";
+    bar.appendChild(btn);
+  });
 }
 
 async function sendChat() {
@@ -2202,6 +2609,8 @@ async function sendChat() {
   const q = inp.value.trim();
   if (!q) return;
   inp.value = "";
+  inp.style.height = "44px";
+  document.querySelectorAll("#chipsBar .chip").forEach(el => el.classList.remove("active"));
   const effort = document.getElementById("chatEffort").value;
   const streamBox = document.getElementById("chatStream");
 
@@ -2216,6 +2625,7 @@ async function sendChat() {
   thinkDiv.className = "msg-think";
   thinkDiv.textContent = `Active thinking (${effort})...\n`;
   const ansDiv = document.createElement("div");
+  ansDiv.className = "md-body";
   const metaDiv = document.createElement("div");
   metaDiv.className = "msg-meta";
   bDiv.appendChild(thinkDiv);
@@ -2240,6 +2650,7 @@ async function sendChat() {
     const dec = new TextDecoder();
     let buf = "";
     let gotThink = false;
+    let rawAnswer = "";
     while (true) {
       const {value, done} = await reader.read();
       if (done) break;
@@ -2255,7 +2666,8 @@ async function sendChat() {
           thinkDiv.textContent += ev.delta;
           thinkDiv.scrollTop = thinkDiv.scrollHeight;
         } else if (ev.type === "text") {
-          ansDiv.textContent += ev.delta;
+          rawAnswer += ev.delta;
+          ansDiv.innerHTML = renderMarkdownSafe(rawAnswer);
         } else if (ev.type === "done") {
           if (!gotThink) thinkDiv.style.display = "none";
           metaDiv.textContent = `${ev.elapsed_s}s · $${Number(ev.cost_usd).toFixed(4)} · in ${ev.input_tokens} / out ${ev.output_tokens} (reasoning ${ev.reasoning_tokens})`;
@@ -2273,6 +2685,18 @@ async function sendChat() {
   }
 }
 
+document.getElementById("forceBtn").addEventListener("click", () => forceCheck(true));
+document.getElementById("refreshBtn").addEventListener("click", () => forceCheck(false));
+document.getElementById("resetChatBtn").addEventListener("click", () => resetChat());
+document.getElementById("sendBtn").addEventListener("click", () => sendChat());
+
+document.getElementById("chipsBar").addEventListener("click", e => {
+  const chip = e.target.closest(".chip");
+  if (!chip || !chip.dataset.prompt) return;
+  populateChatInput(chip.dataset.prompt, chip, e.shiftKey);
+});
+
+document.getElementById("chatInput").addEventListener("input", resizeChatInput);
 document.getElementById("chatInput").addEventListener("keydown", e => {
   if (e.key === "Enter" && !e.shiftKey) {
     e.preventDefault();
@@ -2280,6 +2704,7 @@ document.getElementById("chatInput").addEventListener("keydown", e => {
   }
 });
 
+renderSuggestionChips(null);
 loadState();
 connectSSE();
 </script>
