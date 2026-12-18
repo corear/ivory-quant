@@ -1,0 +1,54 @@
+{
+  "name": "quant-strategies",
+  "owner": {
+    "name": "Carm1ne6"
+  },
+  "metadata": {
+    "description": "The hedge fund playbook for your AI: 14 strategies the funds published themselves (AQR, Bridgewater, WorldQuant, the Turtles, Thorp), 10 data bots on official feeds (SEC 13F, CFTC, FINRA, FRED, Cboe) and 10 desks on the GitHub repos of Jane Street, Goldman Sachs, BlackRock, Point72, Man Group, Microsoft and Google, plus Citadel Securities' FastFill rebuilt from the SEC's order.",
+    "version": "2.0.0"
+  },
+  "plugins": [
+    {
+      "name": "quant-strategies",
+      "description": "34 skills: head of desk + 9 desks, 14 fund strategies (aqr-tsmom, worldquant-101-alphas, bridgewater-all-weather, turtle-trading, thorp-kelly-sizing and more) and 10 data bots (sec-13f-tracker, cftc-hedge-fund-positioning, insider-buys, vix-term-structure and more).",
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./skills/head-of-desk",
+        "./skills/jane-street-gate",
+        "./skills/citadel-fastfill",
+        "./skills/goldman-risk-report",
+        "./skills/blackrock-tuner",
+        "./skills/point72-streams",
+        "./skills/man-group-tick-store",
+        "./skills/microsoft-alpha-factory",
+        "./skills/google-forecast",
+        "./skills/market-maker",
+        "./strategies/almgren-chriss-execution",
+        "./strategies/aqr-betting-against-beta",
+        "./strategies/aqr-carry-currency",
+        "./strategies/aqr-century-trend",
+        "./strategies/aqr-momentum-rank",
+        "./strategies/aqr-tsmom",
+        "./strategies/avellaneda-lee-stat-arb",
+        "./strategies/bollerslev-variance-risk-premium",
+        "./strategies/bridgewater-all-weather",
+        "./strategies/fama-french-factors",
+        "./strategies/pairs-trading-gatev",
+        "./strategies/thorp-kelly-sizing",
+        "./strategies/turtle-trading",
+        "./strategies/worldquant-101-alphas",
+        "./bots/cftc-hedge-fund-positioning",
+        "./bots/crypto-funding-oi",
+        "./bots/earnings-calendar-drift",
+        "./bots/factor-monitor",
+        "./bots/insider-buys",
+        "./bots/macro-regime",
+        "./bots/options-positioning",
+        "./bots/sec-13f-tracker",
+        "./bots/short-volume",
+        "./bots/vix-term-structure"
+      ]
+    }
+  ]
+}
