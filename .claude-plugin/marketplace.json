@@ -1,7 +1,7 @@
 {
-  "name": "quant-strategies",
+  "name": "ivory-quant",
   "owner": {
-    "name": "Carm1ne6"
+    "name": "corear"
   },
   "metadata": {
     "description": "The hedge fund playbook for your AI: 14 strategies the funds published themselves (AQR, Bridgewater, WorldQuant, the Turtles, Thorp), 10 data bots on official feeds (SEC 13F, CFTC, FINRA, FRED, Cboe) and 10 desks on the GitHub repos of Jane Street, Goldman Sachs, BlackRock, Point72, Man Group, Microsoft and Google, plus Citadel Securities' FastFill rebuilt from the SEC's order.",
@@ -9,7 +9,7 @@
   },
   "plugins": [
     {
-      "name": "quant-strategies",
+      "name": "ivory-quant",
       "description": "34 skills: head of desk + 9 desks, 14 fund strategies (aqr-tsmom, worldquant-101-alphas, bridgewater-all-weather, turtle-trading, thorp-kelly-sizing and more) and 10 data bots (sec-13f-tracker, cftc-hedge-fund-positioning, insider-buys, vix-term-structure and more).",
       "source": "./",
       "strict": false,
